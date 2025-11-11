@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Diákcsoportok — egyfájlos app</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#60a5fa;--muted:#94a3b8;--glass: rgba(255,255,255,0.04)}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,#071029 0%, #07192b 100%);color:#e6eef8;display:flex;align-items:center;justify-content:center;padding:28px}
+    .app{width:100%;max-width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    h1{margin:0 0 8px;font-size:20px}
+    p.lead{margin:0 0 16px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:16px}
+    textarea{width:100%;min-height:220px;background:var(--card);border:1px solid rgba(255,255,255,0.03);padding:12px;border-radius:8px;color:inherit;resize:vertical}
+    .controls{display:flex;flex-direction:column;gap:10px}
+    label{font-size:13px;color:var(--muted)}
+    input[type=number], select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:var(--card);color:inherit}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;border:0;background:var(--accent);color:#042034;cursor:pointer;font-weight:600}
+    .btn.secondary{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04)}
+    .row{display:flex;gap:8px}
+    .output{margin-top:14px;background:var(--glass);padding:12px;border-radius:10px;min-height:120px;overflow:auto}
+    .list{padding:0;margin:0;list-style:none}
+    .list li{padding:6px 8px;border-radius:6px;margin-bottom:6px;background:rgba(255,255,255,0.02);display:flex;justify-content:space-between;align-items:center}
+    .small{font-size:13px;color:var(--muted)}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    @media (max-width:880px){.grid{grid-template-columns:1fr;}.controls{order:2}}
+  </style>
+</head>
+<body>
+  <main class="app" role="main">
+    <h1>Diákcsoportok — egyfájlos HTML alkalmazás</h1>
+    <p class="lead">Illeszd be a tanulók neveit (egy név soronként). Használd a gombokat: sorrendezés, csoportosítás és kisorsolás.</p>
+
+    <div class="grid">
+      <section>
+        <label for="names">Tanulók (egy sor = egy név)</label>
+        <textarea id="names" placeholder="Pl.:\nKovács Anna\nNagy Bence\nSzabó Csilla"></textarea>
+
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" id="shuffleBtn">Véletlenszerű sorrend</button>
+          <button class="btn" id="pickBtn">Kisorsol egy tanulót</button>
+          <button class="btn secondary" id="clearBtn">Törlés</button>
+        </div>
+
+        <div class="output" id="mainOutput" aria-live="polite">
+          <div class="small">Eredmények itt jelennek meg...</div>
+        </div>
+      </section>
+
+      <aside class="controls">
+        <div>
+          <label for="mode">Csoportosítás módja</label>
+          <select id="mode">
+            <option value="numGroups">Csoportok száma</option>
+            <option value="sizeGroups">Csoportméret</option>
+          </select>
+        </div>
+
+        <div id="numGroupsRow">
+          <label for="numGroups">Csoportok száma</label>
+          <input type="number" id="numGroups" min="1" value="3" />
+        </div>
+
+        <div id="sizeGroupsRow" style="display:none">
+          <label for="groupSize">Csoportméret (fő)</label>
+          <input type="number" id="groupSize" min="1" value="4" />
+        </div>
+
+        <div class="row">
+          <button class="btn" id="makeGroupsBtn">Kioszt véletlenszerűen</button>
+          <button class="btn secondary" id="exportBtn">Másol a vágólapra</button>
+        </div>
+
+        <div style="margin-top:8px">
+          <label class="small">Beállítások</label>
+          <div class="small">Üres sorokat figyelmen kívül hagyjuk; duplikátumok megmaradnak.</div>
+        </div>
+
+      </aside>
+    </div>
+
+    <footer>
+      <div class="small">Készítve — egyszerű, offline, egy fájl. Frissítsd a neveket és használd a gombokat.</div>
+    </footer>
+  </main>
+
+  <script>
+    // Segédfüggvények
+    function parseNames(text){
+      return text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    }
+    function shuffleArray(a){
+      // Fisher–Yates
+      for(let i=a.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+      }
+      return a;
+    }
+
+    // DOM
+    const namesEl=document.getElementById('names');
+    const shuffleBtn=document.getElementById('shuffleBtn');
+    const pickBtn=document.getElementById('pickBtn');
+    const clearBtn=document.getElementById('clearBtn');
+    const mainOutput=document.getElementById('mainOutput');
+    const mode=document.getElementById('mode');
+    const numGroups=document.getElementById('numGroups');
+    const groupSize=document.getElementById('groupSize');
+    const numGroupsRow=document.getElementById('numGroupsRow');
+    const sizeGroupsRow=document.getElementById('sizeGroupsRow');
+    const makeGroupsBtn=document.getElementById('makeGroupsBtn');
+    const exportBtn=document.getElementById('exportBtn');
+
+    function showOutput(html){ mainOutput.innerHTML = html; }
+
+    shuffleBtn.addEventListener('click', ()=>{
+      const arr=parseNames(namesEl.value);
+      if(arr.length===0){ showOutput('<div class="small">Nincsenek nevek — írj be néhányat.</div>'); return; }
+      const s=shuffleArray([...arr]);
+      showOutput(renderList(s, 'Véletlenszerű sorrend'));
+    });
+
+    pickBtn.addEventListener('click', ()=>{
+      const arr=parseNames(namesEl.value);
+      if(arr.length===0){ showOutput('<div class="small">Nincsenek nevek — írj be néhányat.</div>'); return; }
+      const i=Math.floor(Math.random()*arr.length);
+      const name=arr[i];
+      showOutput('<h3>Kisorsolt tanuló</h3><div style="font-size:18px;font-weight:700;margin-top:8px">' + escapeHtml(name) + '</div>');
+    });
+
+    clearBtn.addEventListener('click', ()=>{ namesEl.value=''; showOutput('<div class="small">Törölve.</div>'); });
+
+    mode.addEventListener('change', ()=>{
+      if(mode.value==='numGroups'){ numGroupsRow.style.display='block'; sizeGroupsRow.style.display='none'; }
+      else{ numGroupsRow.style.display='none'; sizeGroupsRow.style.display='block'; }
+    });
+
+    makeGroupsBtn.addEventListener('click', ()=>{
+      const arr=parseNames(namesEl.value);
+      if(arr.length===0){ showOutput('<div class="small">Nincsenek nevek — írj be néhányat.</div>'); return; }
+      const shuffled=shuffleArray([...arr]);
+      let groups=[];
+      if(mode.value==='numGroups'){
+        const k = Math.max(1, parseInt(numGroups.value||1));
+        // initialize k groups
+        groups = Array.from({length:k}, ()=>[]);
+        // round-robin assignment for balanced groups
+        for(let i=0;i<shuffled.length;i++) groups[i%k].push(shuffled[i]);
+      } else {
+        const size = Math.max(1, parseInt(groupSize.value||1));
+        const k = Math.ceil(shuffled.length/size);
+        groups = Array.from({length:k}, ()=>[]);
+        for(let i=0;i<shuffled.length;i++) groups[Math.floor(i/size)].push(shuffled[i]);
+      }
+      showOutput(renderGroups(groups));
+    });
+
+    exportBtn.addEventListener('click', async ()=>{
+      // másolás az éppen látható outputról
+      try{
+        await navigator.clipboard.writeText(mainOutput.innerText);
+        const prev=exportBtn.textContent;
+        exportBtn.textContent='Másolva!';
+        setTimeout(()=>exportBtn.textContent=prev,1200);
+      }catch(e){ alert('A böngésződ nem engedélyezi a vágólaphoz való hozzáférést. Másold ki kézzel.'); }
+    });
+
+    // Kisebb segédfüggvények
+    function renderList(arr, title){
+      let html = '<h3>' + escapeHtml(title) + '</h3><ul class="list">';
+      arr.forEach((n,idx)=> html += '<li><span>' + escapeHtml(n) + '</span><small class="small">#' + (idx+1) + '</small></li>');
+      html += '</ul>';
+      return html;
+    }
+    function renderGroups(groups){
+      let html = '<h3>Csoportok</h3>';
+      groups.forEach((g,i)=>{
+        html += '<div style="margin-bottom:10px"><strong>Csoport ' + (i+1) + ' (' + g.length + ' fő)</strong>';
+        if(g.length===0) html += '<div class="small">(üres)</div>';
+        else{
+          html += '<ul class="list">';
+          g.forEach(name=> html += '<li>' + escapeHtml(name) + '</li>');
+          html += '</ul>';
+        }
+        html += '</div>';
+      });
+      return html;
+    }
+
+    // Egyszerű HTML-escape
+    function escapeHtml(s){ return s.replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+    // Kis UX: demoadatok ha üres és kettős kattintásra betölt
+    namesEl.addEventListener('dblclick', ()=>{
+      if(namesEl.value.trim()===''){
+        namesEl.value = 'Kovács Anna\nNagy Bence\nSzabó Csilla\nTóth Dóra\nKiss Dániel\nHorváth Márk\nFarkas Éva\nBereczki Lili\nMolnár Gergő\nVarga Bianka';
+      }
+    });
+
+    // Inicializálás
+    showOutput('<div class="small">Kezdő állapot — írj vagy illessz be neveket, majd használd a gombokat.</div>');
+  </script>
+</body>
+</html>
